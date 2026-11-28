@@ -98,15 +98,7 @@ export default function QuestionItem({
         ) : null}
         {isReadOnly ? (
           <span className="mt-1 text-base" title="Shared question">📖</span>
-        ) : (
-          <input
-            type="checkbox"
-            checked={question.practiced}
-            onChange={() => onTogglePracticed(question.id, !question.practiced)}
-            className="mt-1 h-4 w-4 rounded text-green-600 cursor-pointer"
-            title="Mark as practiced"
-          />
-        )}
+        ) : null}
 
         <div className="min-w-0 flex-1">
           <p
@@ -205,6 +197,20 @@ export default function QuestionItem({
                     className="inline-flex items-center justify-center gap-1.5 rounded-md bg-white px-3 py-2 text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-200 transition hover:bg-slate-50 sm:text-sm"
                   >
                     <span>✏️</span> Edit question
+                  </button>
+                ) : null}
+                {!isReadOnly ? (
+                  <button
+                    type="button"
+                    onClick={() => onTogglePracticed(question.id, !question.practiced)}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-2 text-xs font-medium ring-1 ring-inset transition sm:text-sm ${
+                      question.practiced
+                        ? 'bg-green-50 text-green-700 ring-green-200 hover:bg-green-100'
+                        : 'bg-white text-slate-700 ring-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span>{question.practiced ? '✅' : '⭕'}</span>
+                    {question.practiced ? 'Practiced' : 'Mark practiced'}
                   </button>
                 ) : null}
                 <button

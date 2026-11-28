@@ -761,7 +761,7 @@ function QuestionsContent() {
               onEdit={handleOpenEdit}
               onRegenerate={handleRegenerate}
               onSaveAnswer={handleSaveAnswer}
-              selectable
+              selectable={isSuperAdmin}
               selected={Boolean(selectedQuestions[q.id])}
               onToggleSelect={(id, checked) => setSelectedQuestions((prev) => ({ ...prev, [id]: checked }))}
               regenerating={regeneratingId === q.id}
@@ -803,7 +803,7 @@ function QuestionsContent() {
                         onEdit={handleOpenEdit}
                         onRegenerate={handleRegenerate}
                         onSaveAnswer={handleSaveAnswer}
-                        selectable
+                        selectable={isSuperAdmin}
                         selected={Boolean(selectedQuestions[q.id])}
                         onToggleSelect={(id, checked) => setSelectedQuestions((prev) => ({ ...prev, [id]: checked }))}
                         regenerating={regeneratingId === q.id}
