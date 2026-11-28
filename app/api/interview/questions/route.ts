@@ -227,9 +227,14 @@ export async function GET(request: NextRequest) {
     if (question.companyId != null && question.companyName) companyNames.set(String(question.companyId), question.companyName);
   }
 
-  // Question-based counts for facets
+  // Question-based counts for facets. User-added questions have no subjectId
+  // column, so their subject is stored in `category` as the subject name.
   const questionSubjectCounts = countBy(allQuestions, (question) => question.subjectId);
   const questionTopicCounts = countBy(allQuestions, (question) => question.topicId);
+  const userCategoryCounts = countBy(
+    allQuestions.filter((question) => !question.isReadOnly),
+    (question) => question.category,
+  );
 
   // Facets come from the full unfiltered set so the left panel keeps all
   // options and their global counts while any filter is active.
@@ -243,7 +248,7 @@ export async function GET(request: NextRequest) {
       .map((s) => ({
         id: s.id,
         name: s.name,
-        count: questionSubjectCounts.get(String(s.id)) ?? 0,
+        count: (questionSubjectCounts.get(String(s.id)) ?? 0) + (userCategoryCounts.get(s.name) ?? 0),
       }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
     topics: subjects
@@ -271,9 +276,16 @@ export async function GET(request: NextRequest) {
     if (source === 'guide' && question.source !== 'AI_GUIDE') return false;
     if (source === 'mock' && question.source !== 'MOCK_EXAM') return false;
 
-    // Subject and topic belong to shared guide/mock questions only.
-    if (!question.isReadOnly && (subjectId || topicId) && source !== 'interview') return false;
-    if (subjectId && question.isReadOnly && String(question.subjectId) !== String(subjectId)) return false;
+    // Shared questions use subjectId/topicId; user questions use category as subject name.
+    if (!question.isReadOnly && topicId && source !== 'interview') return false;
+    if (subjectId) {
+      const subject = subjects.find((s) => s.id === Number(subjectId));
+      if (question.isReadOnly) {
+        if (String(question.subjectId) !== String(subjectId)) return false;
+      } else if (!subject || question.category !== subject.name) {
+        return false;
+      }
+    }
     if (topicId && question.isReadOnly && String(question.topicId) !== String(topicId)) return false;
 
     if (companyId && question.companyId !== companyId) return false;
