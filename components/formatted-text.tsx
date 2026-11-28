@@ -26,6 +26,9 @@ const INLINE_SPLIT = new RegExp(
       "\\*[^*\\n]+\\*",
       "~~[^~\\n]+~~",
       "<u>[^<\\n]+</u>",
+      "\\[small\\][^\\n]*?\\[/small\\]",
+      "\\[normal\\][^\\n]*?\\[/normal\\]",
+      "\\[large\\][^\\n]*?\\[/large\\]",
       "\\[[^\\]\\n]+\\]\\([^)\\n]+\\)",
       ...SPECIAL_LABELS.map(escapeRegex),
     ].join("|") +
@@ -74,6 +77,27 @@ function renderInline(text: string, prefix: string): ReactNode[] {
         <u key={key} className="underline decoration-indigo-400">
           {part.slice(3, -4)}
         </u>
+      );
+    }
+    if (part.startsWith("[small]") && part.endsWith("[/small]")) {
+      return (
+        <span key={key} className="text-xs text-slate-500">
+          {renderInline(part.slice(7, -8), `${key}-s`)}
+        </span>
+      );
+    }
+    if (part.startsWith("[normal]") && part.endsWith("[/normal]")) {
+      return (
+        <span key={key} className="text-sm">
+          {renderInline(part.slice(8, -9), `${key}-n`)}
+        </span>
+      );
+    }
+    if (part.startsWith("[large]") && part.endsWith("[/large]")) {
+      return (
+        <span key={key} className="text-base font-medium text-slate-900">
+          {renderInline(part.slice(7, -8), `${key}-l`)}
+        </span>
       );
     }
     if (part.startsWith("[")) {

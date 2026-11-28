@@ -52,6 +52,26 @@ const TOOLBAR_GROUPS: {
     ],
   },
   {
+    label: "Size",
+    actions: [
+      {
+        title: "Small text",
+        glyph: "A-",
+        apply: (value, start, end) => wrap(value, start, end, "[small]", "[/small]", "small text"),
+      },
+      {
+        title: "Normal text",
+        glyph: "A",
+        apply: (value, start, end) => wrap(value, start, end, "[normal]", "[/normal]", "normal text"),
+      },
+      {
+        title: "Large text",
+        glyph: "A+",
+        apply: (value, start, end) => wrap(value, start, end, "[large]", "[/large]", "large text"),
+      },
+    ],
+  },
+  {
     label: "Blocks",
     actions: [
       {
@@ -207,6 +227,47 @@ function neutralizePastedText(text: string): string {
     .join("\n");
 }
 
+// Convert rich clipboard HTML (from ChatGPT/web pages) into this editor's
+// format, preserving styling. Lists are flattened on purpose so pasted
+// content stays as plain paragraphs instead of turning into <ul><li>.
+function htmlToEditorText(html: string): string {
+  if (typeof DOMParser === "undefined") return "";
+  const doc = new DOMParser().parseFromString(html, "text/html");
+
+  function convert(node: Node): string {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
+    if (node.nodeType !== Node.ELEMENT_NODE) return "";
+    const el = node as HTMLElement;
+    const tag = el.tagName.toLowerCase();
+    const inner = Array.from(el.childNodes).map(convert).join("");
+
+    if (tag === "strong" || tag === "b") return `**${inner}**`;
+    if (tag === "em" || tag === "i") return `*${inner}*`;
+    if (tag === "u") return `<u>${inner}</u>`;
+    if (tag === "s" || tag === "del" || tag === "strike") return `~~${inner}~~`;
+    if (tag === "code") return `\`${inner}\``;
+    if (tag === "pre") return `\`\`\`\n${inner}\n\`\`\``;
+    if (tag === "br") return "\n";
+    if (tag === "p" || tag === "div" || tag === "li") return `${inner}\n`;
+
+    if (tag === "font") {
+      const size = el.getAttribute("size");
+      if (size === "1" || size === "2") return `[small]${inner}[/small]`;
+      if (size && Number(size) >= 4) return `[large]${inner}[/large]`;
+      return inner;
+    }
+    const styleSize = (el.getAttribute("style") ?? "").match(/font-size:\s*(\d+)px/);
+    if (styleSize) {
+      const px = Number(styleSize[1]);
+      if (px <= 13) return `[small]${inner}[/small]`;
+      if (px >= 17) return `[large]${inner}[/large]`;
+    }
+    return inner;
+  }
+
+  return convert(doc.body).trim();
+}
+
 export function RichTextEditor({
   value,
   onChange,
@@ -238,14 +299,17 @@ export function RichTextEditor({
   }
 
   function handlePaste(event: React.ClipboardEvent<HTMLTextAreaElement>) {
-    const pasted = event.clipboardData.getData("text/plain");
-    if (!pasted) return;
+    const plain = event.clipboardData.getData("text/plain");
+    const html = event.clipboardData.getData("text/html");
+    if (!plain && !html) return;
     event.preventDefault();
+
+    const rich = html ? htmlToEditorText(html) : "";
+    const inserted = rich || neutralizePastedText(plain);
 
     const textarea = event.currentTarget;
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
-    const inserted = neutralizePastedText(pasted);
     onChange(value.slice(0, start) + inserted + value.slice(end));
     requestAnimationFrame(() => {
       textareaRef.current?.focus();
@@ -322,7 +386,7 @@ export function RichTextEditor({
         </div>
       )}
       <p className="border-t border-slate-100 bg-slate-50/50 px-3 py-1 text-[10px] text-slate-400">
-        Paste from ChatGPT/Website stays as plain text (no auto-lists). Toolbar adds formatting; Preview shows the result.
+        Paste keeps styling (bold, italic, font size). Lists are flattened. Toolbar adds formatting; Preview shows the result.
       </p>
     </div>
   );
