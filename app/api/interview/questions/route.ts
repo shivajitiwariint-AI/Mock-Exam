@@ -155,7 +155,26 @@ export async function GET(request: NextRequest) {
     }),
   ]);
 
-  const interviewMapped = interviewRows.map((question) => ({
+  // User-added questions have no topicId column. The bulk-create flow stores
+  // the chosen topic as "Topic: <name>" in whyAsked, so resolve it back to the
+  // real topic ID for filtering, counts and edit prefill.
+  const topicLookup = new Map<string, number>();
+  for (const s of subjects) {
+    for (const t of s.topics) {
+      topicLookup.set(`${s.name.toLowerCase()}|${t.name.toLowerCase()}`, t.id);
+    }
+  }
+  const parseTopicNote = (whyAsked: string | null): string | null => {
+    const match = whyAsked?.match(/^\s*Topic:\s*([^\r\n]+)/i);
+    return match ? match[1].trim() : null;
+  };
+
+  const interviewMapped = interviewRows.map((question) => {
+    const topicNote = parseTopicNote(question.whyAsked);
+    const resolvedTopicId = topicNote
+      ? topicLookup.get(`${question.category.toLowerCase()}|${topicNote.toLowerCase()}`) ?? null
+      : null;
+    return {
     id: question.id,
     userId: question.userId,
     companyId: question.companyId,
@@ -171,14 +190,15 @@ export async function GET(request: NextRequest) {
     createdAt: toIso(question.createdAt),
     updatedAt: toIso(question.updatedAt),
     subjectId: null,
-    subjectName: null,
-    topicId: null,
-    topicName: null,
+    subjectName: question.category,
+    topicId: resolvedTopicId,
+    topicName: topicNote,
     options: [],
     correctOption: null,
     explanation: null,
     isReadOnly: false,
-  }));
+    };
+  });
 
   const bankMapped = bankRows.map((question) => {
     const options = asOptions(question.options);
@@ -276,8 +296,8 @@ export async function GET(request: NextRequest) {
     if (source === 'guide' && question.source !== 'AI_GUIDE') return false;
     if (source === 'mock' && question.source !== 'MOCK_EXAM') return false;
 
-    // Shared questions use subjectId/topicId; user questions use category as subject name.
-    if (!question.isReadOnly && topicId && source !== 'interview') return false;
+    // Shared questions use subjectId/topicId; user questions use category as
+    // subject name and the parsed "Topic: <name>" note for topics.
     if (subjectId) {
       const subject = subjects.find((s) => s.id === Number(subjectId));
       if (question.isReadOnly) {
@@ -286,7 +306,7 @@ export async function GET(request: NextRequest) {
         return false;
       }
     }
-    if (topicId && question.isReadOnly && String(question.topicId) !== String(topicId)) return false;
+    if (topicId && String(question.topicId ?? '') !== String(topicId)) return false;
 
     if (companyId && question.companyId !== companyId) return false;
     if (!companyId && companyScope === 'general' && question.companyId != null) return false;

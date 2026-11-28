@@ -314,12 +314,13 @@ function QuestionsContent() {
     if (!editingQuestion || !qText.trim()) return
     setSaving(true)
     setNotice('')
+    const withoutTopicNote = qWhyAsked.replace(/^\s*Topic:.*(?:\r?\n)?/i, '').trim()
     const body: Record<string, unknown> = {
       question: qText.trim(),
       category: selectedSubject?.name ?? qCategory,
       difficulty: qDifficulty,
       answer: qAnswer.trim() || null,
-      whyAsked: qWhyAsked.trim() || null,
+      whyAsked: selectedTopic ? `Topic: ${selectedTopic.name}` : withoutTopicNote || null,
       companyId: qCompanyId ? parseInt(qCompanyId, 10) : null,
     }
     try {
