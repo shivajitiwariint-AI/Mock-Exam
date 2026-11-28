@@ -76,13 +76,6 @@ export default function AdminSubjectsPage() {
   async function bulkDeleteSubjects() {
     const targets = selectedSubjectsList;
     if (targets.length === 0) return;
-    if (
-      !window.confirm(
-        `Delete ${targets.length} subject(s)? This permanently removes their topics, documents, questions, exams, attempts, and interview links.`,
-      )
-    ) {
-      return;
-    }
     setBulkBusy(true);
     setDeleteError(null);
     setNotice(null);
