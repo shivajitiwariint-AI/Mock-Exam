@@ -186,6 +186,27 @@ function insertText(value: string, start: number, text: string): Selection {
   return { next, start: start + text.length, end: start + text.length };
 }
 
+// Text copied from ChatGPT uses "- ", "1. ", "# ", "> " etc. The renderer
+// turns those into lists/headings. Prefixing an invisible zero-width space
+// keeps the visible text identical while preventing that auto-conversion.
+// (trim() does not strip U+200B, so the renderer sees a normal paragraph.)
+function neutralizePastedText(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .map((line) => {
+      const trimmed = line.trim();
+      const looksLikeMarkdown =
+        /^#{1,3}\s/.test(trimmed) ||
+        trimmed.startsWith(">") ||
+        trimmed.startsWith("```") ||
+        /^[•\-*]\s+/.test(trimmed) ||
+        /^\d+\.\s+/.test(trimmed) ||
+        /^(-{3,}|\*{3,}|_{3,})$/.test(trimmed);
+      return looksLikeMarkdown ? "\u200B" + line : line;
+    })
+    .join("\n");
+}
+
 export function RichTextEditor({
   value,
   onChange,
@@ -217,6 +238,22 @@ export function RichTextEditor({
       event.preventDefault();
       runAction(action.apply);
     }
+  }
+
+  function handlePaste(event: React.ClipboardEvent<HTMLTextAreaElement>) {
+    const pasted = event.clipboardData.getData("text/plain");
+    if (!pasted) return;
+    event.preventDefault();
+
+    const textarea = event.currentTarget;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const inserted = neutralizePastedText(pasted);
+    onChange(value.slice(0, start) + inserted + value.slice(end));
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+      textareaRef.current?.setSelectionRange(start + inserted.length, start + inserted.length);
+    });
   }
 
   return (
@@ -273,6 +310,7 @@ export function RichTextEditor({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
           rows={rows}
           placeholder={placeholder}
           className="block w-full resize-y px-3 py-2 font-mono text-sm leading-6 text-slate-700 outline-none placeholder:text-slate-400"
@@ -287,7 +325,7 @@ export function RichTextEditor({
         </div>
       )}
       <p className="border-t border-slate-100 bg-slate-50/50 px-3 py-1 text-[10px] text-slate-400">
-        Toolbar inserts formatting marks. Use Preview to see the rendered result. Supports **bold**, *italic*, headings, lists, links, and ``` code/diagram blocks.
+        Paste from ChatGPT/Website stays as plain text (no auto-lists). Toolbar adds formatting; Preview shows the result.
       </p>
     </div>
   );
