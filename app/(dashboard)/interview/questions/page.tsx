@@ -240,29 +240,16 @@ function QuestionsContent() {
   };
 
   async function bulkDeleteSelected() {
-    console.log('[DEBUG] bulkDeleteSelected called');
     const targets = selectedQuestionsList;
-    console.log('[DEBUG] targets.length:', targets.length);
     if (targets.length === 0) return;
-    if (
-      !window.confirm(
-        `Delete ${targets.length} question(s)? Shared questions will be archived and your own questions will be removed.`,
-      )
-    ) {
-      console.log('[DEBUG] user cancelled confirm');
-      return;
-    }
-    console.log('[DEBUG] setting loading states');
     setBulkDeleteBusy(true);
     setIsLoading(true);
     setNotice('');
     setNoticeType('error');
     try {
       for (const question of targets) {
-        console.log('[DEBUG] deleting question id:', question.id);
         try {
           const res = await fetch(`/api/interview/questions/${question.id}`, { method: 'DELETE' });
-          console.log('[DEBUG] delete response status:', res.status, 'for id:', question.id);
           if (!res.ok) {
             const data = await res.json().catch(() => ({})) as { error?: string };
             throw new Error(data.error ?? 'The question could not be deleted.');
@@ -271,7 +258,6 @@ function QuestionsContent() {
           setNoticeType('success');
           setNotice(question.id < 0 ? 'Shared question removed from the bank.' : 'Question deleted.');
         } catch (error) {
-          console.log('[DEBUG] delete error for id', question.id, ':', error);
           setNoticeType('error');
           setNotice(error instanceof Error ? error.message : 'The question could not be deleted.');
         }
@@ -748,7 +734,7 @@ function QuestionsContent() {
             </label>
           ) : null}
           {isSuperAdmin && selectedQuestionsList.length > 0 ? (
-            <Button size="sm" variant="danger" onClick={() => { console.log('[DEBUG] Delete selected button clicked'); void bulkDeleteSelected(); }} loading={bulkDeleteBusy}>
+            <Button size="sm" variant="danger" onClick={() => void bulkDeleteSelected()} loading={bulkDeleteBusy}>
               Delete selected ({selectedQuestionsList.length})
             </Button>
           ) : null}
