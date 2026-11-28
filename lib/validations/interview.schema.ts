@@ -33,6 +33,15 @@ export const createQuestionSchema = z.object({
   whyAsked: z.string().optional(),
 })
 
+export const bulkCreateQuestionsSchema = z.object({
+  questions: z.array(z.string().min(1)).min(1).max(500),
+  category: z.string().min(1).max(50),
+  difficulty: z.enum(['EASY', 'MEDIUM', 'HARD']),
+  companyId: z.number().int().positive().optional(),
+  companyName: z.string().min(1).max(150).optional(),
+  whyAsked: z.string().optional(),
+})
+
 export const updateQuestionSchema = z.object({
   question: z.string().min(1).optional(),
   answer: z.string().nullable().optional(),

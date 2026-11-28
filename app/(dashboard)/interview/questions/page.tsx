@@ -108,8 +108,15 @@ function QuestionsContent() {
   const [saving, setSaving] = useState(false)
   const [qSubjectId, setQSubjectId] = useState('')
   const [qTopicId, setQTopicId] = useState('')
+  const [qBulkText, setQBulkText] = useState('')
+  const [qNewCompany, setQNewCompany] = useState('')
 
   const selectedSubject = (facets?.subjects ?? []).find((s) => String(s.id) === qSubjectId) ?? null
+  const selectedTopic = (facets?.topics ?? []).find((t) => String(t.id) === qTopicId) ?? null
+  const parsedQuestions = qBulkText
+    .split(/\r?\n/)
+    .map((line) => line.trim().replace(/^(?:\d+[.)]\s*|[-•*]\s*|[Qq]\d+[:.)]\s*)/, '').trim())
+    .filter(Boolean)
 
   const loadCategories = useCallback(async () => {
     const res = await fetch('/api/interview/categories')
@@ -279,6 +286,8 @@ function QuestionsContent() {
     setQCompanyId('')
     setQSubjectId('')
     setQTopicId('')
+    setQBulkText('')
+    setQNewCompany('')
   }
 
   const handleOpenAdd = () => {
@@ -356,34 +365,35 @@ function QuestionsContent() {
     setCategories((prev) => prev.filter((c) => c.id !== id))
   }
 
-  const handleAddQuestion = async () => {
-    if (!qText.trim()) return
+  const handleAddQuestions = async () => {
+    if (parsedQuestions.length === 0) return
     setSaving(true)
     setNotice('')
     const body: Record<string, unknown> = {
-      question: qText.trim(),
+      questions: parsedQuestions,
       category: selectedSubject?.name ?? qCategory,
       difficulty: qDifficulty,
     }
-    if (qAnswer.trim()) body.answer = qAnswer.trim()
+    if (selectedTopic) body.whyAsked = `Topic: ${selectedTopic.name}`
     if (qCompanyId) body.companyId = parseInt(qCompanyId, 10)
+    if (!qCompanyId && qNewCompany.trim()) body.companyName = qNewCompany.trim()
 
     try {
-      const res = await fetch('/api/interview/questions', {
+      const res = await fetch('/api/interview/questions/bulk', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       })
-      if (!res.ok) throw new Error('The question could not be added.')
+      if (!res.ok) throw new Error('The questions could not be added.')
       resetQuestionForm()
       setShowAddModal(false)
       setPage(1)
       await load()
       setNoticeType('success')
-      setNotice('Question added.')
+      setNotice(`${parsedQuestions.length} question${parsedQuestions.length === 1 ? '' : 's'} added.`)
     } catch (error) {
       setNoticeType('error')
-      setNotice(error instanceof Error ? error.message : 'The question could not be added.')
+      setNotice(error instanceof Error ? error.message : 'The questions could not be added.')
     } finally {
       setSaving(false)
     }
@@ -840,66 +850,78 @@ function QuestionsContent() {
       </div>
 
       {showAddModal && (
-        <Modal isOpen onClose={() => setShowAddModal(false)} title="Add Question" size="xl">
+        <Modal isOpen onClose={() => setShowAddModal(false)} title="Add Questions" size="xl">
           <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Question *</label>
-              <textarea
-                value={qText}
-                onChange={(e) => setQText(e.target.value)}
-                rows={3}
-                placeholder="Enter the interview question…"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Subject</label>
-                <select value={qSubjectId} onChange={(e) => { setQSubjectId(e.target.value); setQTopicId(''); }} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <label className="block text-sm font-medium text-slate-700 mb-1">1. Subject</label>
+                <select value={qSubjectId} onChange={(e) => { setQSubjectId(e.target.value); setQTopicId('') }} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                   <option value="">General</option>
                   {(facets?.subjects ?? []).map((s) => (
-                    <option key={s.id} value={String(s.id)}>{s.name} ({s.count})</option>
+                    <option key={s.id} value={String(s.id)}>{s.name}</option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Topic</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1">2. Topic</label>
                 <select value={qTopicId} onChange={(e) => setQTopicId(e.target.value)} disabled={!qSubjectId} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-50 disabled:text-slate-400">
                   <option value="">General</option>
                   {(facets?.topics ?? [])
                     .filter((t) => !qSubjectId || String(t.subjectId) === qSubjectId)
                     .map((t) => (
-                      <option key={t.id} value={String(t.id)}>{t.name} ({t.count})</option>
+                      <option key={t.id} value={String(t.id)}>{t.name}</option>
                     ))}
                 </select>
               </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                3. Questions * <span className="text-xs font-normal text-slate-500">(one per line — paste as many as you like)</span>
+              </label>
+              <textarea
+                value={qBulkText}
+                onChange={(e) => setQBulkText(e.target.value)}
+                rows={10}
+                placeholder={'Paste or type questions here, one per line…\n\nExample:\nWhat is a REST API?\nExplain polymorphism.\n1. What is a promise?\n- Describe closures'}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm leading-6 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                <span className="font-semibold text-indigo-600">{parsedQuestions.length}</span> question{parsedQuestions.length === 1 ? '' : 's'} ready to save. Numbering/bullets are removed automatically.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Difficulty</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1">4. Difficulty</label>
                 <select value={qDifficulty} onChange={(e) => setQDifficulty(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                   {['EASY', 'MEDIUM', 'HARD'].map((d) => <option key={d} value={d}>{d}</option>)}
                 </select>
               </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">5. Company (optional)</label>
+                <select value={qCompanyId} onChange={(e) => { setQCompanyId(e.target.value); setQNewCompany('') }} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="">— None —</option>
+                  {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  <option value="__new__">+ Enter new company…</option>
+                </select>
+              </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Company (optional)</label>
-              <select value={qCompanyId} onChange={(e) => setQCompanyId(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <option value="">— Select company —</option>
-                {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">My Answer (optional)</label>
-              <RichTextEditor
-                value={qAnswer}
-                onChange={setQAnswer}
-                rows={5}
-                placeholder="Write your answer or notes. Use the toolbar for bold, headings, lists, links, and code/diagram blocks…"
-              />
-            </div>
+            {qCompanyId === '__new__' ? (
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">New company name</label>
+                <input
+                  type="text"
+                  value={qNewCompany}
+                  onChange={(e) => setQNewCompany(e.target.value)}
+                  placeholder="Enter company name"
+                  maxLength={150}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            ) : null}
             <div className="flex gap-2">
               <Button variant="secondary" onClick={() => setShowAddModal(false)} className="flex-1">Cancel</Button>
-              <Button onClick={handleAddQuestion} disabled={saving || !qText.trim()} className="flex-1">
-                {saving ? 'Saving…' : 'Add Question'}
+              <Button onClick={() => void handleAddQuestions()} disabled={saving || parsedQuestions.length === 0 || (qCompanyId === '__new__' && !qNewCompany.trim())} className="flex-1">
+                {saving ? 'Saving…' : `Add ${parsedQuestions.length} question${parsedQuestions.length === 1 ? '' : 's'}`}
               </Button>
             </div>
           </div>
