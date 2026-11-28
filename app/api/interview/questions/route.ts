@@ -222,35 +222,40 @@ export async function GET(request: NextRequest) {
   const allQuestions = [...interviewMapped, ...bankMapped]
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
-  const subjectNames = new Map<string, string>();
-  const topicNames = new Map<string, string>();
   const companyNames = new Map<string, string>();
   for (const question of allQuestions) {
-    if (question.subjectId != null && question.subjectName) subjectNames.set(String(question.subjectId), question.subjectName);
-    if (question.topicId != null && question.topicName) topicNames.set(String(question.topicId), question.topicName);
     if (question.companyId != null && question.companyName) companyNames.set(String(question.companyId), question.companyName);
   }
 
+  // Question-based counts for facets
+  const questionSubjectCounts = countBy(allQuestions, (question) => question.subjectId);
+  const questionTopicCounts = countBy(allQuestions, (question) => question.topicId);
+
   // Facets come from the full unfiltered set so the left panel keeps all
   // options and their global counts while any filter is active.
+  // Include ALL subjects and topics from the database (even those with no questions)
+  // so they appear in the Add Question dropdowns and filter panel.
   const facets = {
     sources: [...countBy(allQuestions, (question) => question.source)]
       .map(([value, count]) => ({ value, count }))
       .sort((a, b) => b.count - a.count),
-    subjects: [...countBy(allQuestions, (question) => question.subjectId)]
-      .map(([id, count]) => ({ id: Number(id), name: subjectNames.get(id) ?? 'Unknown', count }))
+    subjects: subjects
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        count: questionSubjectCounts.get(String(s.id)) ?? 0,
+      }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
-    topics: [...countBy(allQuestions, (question) => question.topicId)]
-      .map(([id, count]) => {
-        const question = allQuestions.find((item) => String(item.topicId) === id);
-        return {
-          id: Number(id),
-          name: topicNames.get(id) ?? 'General',
-          subjectId: question?.subjectId ?? null,
-          subjectName: question?.subjectName ?? null,
-          count,
-        };
-      })
+    topics: subjects
+      .flatMap((s) =>
+        s.topics.map((t) => ({
+          id: t.id,
+          name: t.name,
+          subjectId: s.id,
+          subjectName: s.name,
+          count: questionTopicCounts.get(String(t.id)) ?? 0,
+        }))
+      )
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
     categories: [...countBy(allQuestions, (question) => question.category)]
       .map(([name, count]) => ({ name, count }))

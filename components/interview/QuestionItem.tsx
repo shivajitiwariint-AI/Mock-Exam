@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { InterviewQuestionData } from '@/types';
 import Badge from '@/components/ui/Badge';
 import { FormattedText } from '@/components/formatted-text';
+import { RichTextEditor } from '@/components/rich-text-editor';
 
 type Props = {
   question: InterviewQuestionData;
@@ -138,12 +139,11 @@ export default function QuestionItem({
 
               {editingAnswer ? (
                 <div className="mt-2">
-                  <textarea
+                  <RichTextEditor
                     value={answerDraft}
-                    onChange={(event) => setAnswerDraft(event.target.value)}
+                    onChange={setAnswerDraft}
                     rows={8}
-                    placeholder={'Write the interview answer here. Diagrams can be added as fenced code blocks (``` ... ```).'}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    placeholder={'Write the interview answer here. Use the toolbar for formatting; diagrams can be added as fenced code blocks (``` ... ```).'}
                   />
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     <button

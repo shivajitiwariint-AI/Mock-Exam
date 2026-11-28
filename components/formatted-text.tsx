@@ -1,70 +1,140 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 
 type FormattedTextProps = {
   text: string;
   className?: string;
 };
 
-function renderInline(text: string) {
-  const parts = text.split(/(Interview tip:|Example:|Key point:|Rule:|Benefit:|Note:|Trade-off:|Diagram:)/g);
-  return parts.map((part, index) => {
-    if (
-      part === "Interview tip:" ||
-      part === "Example:" ||
-      part === "Key point:" ||
-      part === "Rule:" ||
-      part === "Benefit:" ||
-      part === "Note:" ||
-      part === "Trade-off:" ||
-      part === "Diagram:"
-    ) {
+const SPECIAL_LABELS = [
+  "Interview tip:",
+  "Example:",
+  "Key point:",
+  "Rule:",
+  "Benefit:",
+  "Note:",
+  "Trade-off:",
+  "Diagram:",
+];
+
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const INLINE_SPLIT = new RegExp(
+  `(` +
+    [
+      "`[^`\\n]+`",
+      "\\*\\*[^*\\n]+?\\*\\*",
+      "\\*[^*\\n]+\\*",
+      "~~[^~\\n]+~~",
+      "<u>[^<\\n]+</u>",
+      "\\[[^\\]\\n]+\\]\\([^)\\n]+\\)",
+      ...SPECIAL_LABELS.map(escapeRegex),
+    ].join("|") +
+    `)`,
+  "g",
+);
+
+function renderInline(text: string, prefix: string): ReactNode[] {
+  return text.split(INLINE_SPLIT).map((part, index): ReactNode => {
+    if (!part) return null;
+    const key = `${prefix}-${index}`;
+
+    if (part.startsWith("`") && part.endsWith("`")) {
       return (
-        <strong key={index} className="font-semibold text-slate-900">
+        <code
+          key={key}
+          className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[0.9em] text-indigo-700"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    if (part.startsWith("**") && part.endsWith("**")) {
+      return (
+        <strong key={key} className="font-semibold text-slate-900">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("*") && part.endsWith("*")) {
+      return (
+        <em key={key} className="italic">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    if (part.startsWith("~~") && part.endsWith("~~")) {
+      return (
+        <s key={key} className="text-slate-500">
+          {part.slice(2, -2)}
+        </s>
+      );
+    }
+    if (part.startsWith("<u>") && part.endsWith("</u>")) {
+      return (
+        <u key={key} className="underline decoration-indigo-400">
+          {part.slice(3, -4)}
+        </u>
+      );
+    }
+    if (part.startsWith("[")) {
+      const link = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+      if (link) {
+        return (
+          <a
+            key={key}
+            href={link[2]}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-indigo-600 underline hover:text-indigo-800"
+          >
+            {link[1]}
+          </a>
+        );
+      }
+    }
+    if (SPECIAL_LABELS.includes(part)) {
+      return (
+        <strong key={key} className="font-semibold text-slate-900">
           {part}
         </strong>
       );
     }
-    return <Fragment key={index}>{part}</Fragment>;
+    return <Fragment key={key}>{part}</Fragment>;
   });
 }
 
+const HR_PATTERN = /^(-{3,}|\*{3,}|_{3,})$/;
+const UL_PATTERN = /^[•\-*]\s+/;
+const OL_PATTERN = /^\d+\.\s+/;
+const HEADING_PATTERN = /^(#{1,3})\s+(.*)$/;
+
+function isBlockStart(line: string): boolean {
+  return (
+    line.startsWith("```") ||
+    line.startsWith(">") ||
+    HEADING_PATTERN.test(line) ||
+    HR_PATTERN.test(line) ||
+    UL_PATTERN.test(line) ||
+    OL_PATTERN.test(line)
+  );
+}
+
 export function FormattedText({ text, className }: FormattedTextProps) {
-  const lines = text.split(/\n/);
-  const blocks: React.ReactNode[] = [];
-  let paragraph: string[] = [];
-  let bullets: string[] = [];
-  let codeLines: string[] = [];
-  let inCode = false;
+  const lines = text.split(/\r?\n/);
+  const blocks: ReactNode[] = [];
+  let index = 0;
 
-  const flushParagraph = () => {
-    if (paragraph.length > 0) {
-      blocks.push(
-        <p key={blocks.length} className="whitespace-pre-wrap leading-7">
-          {renderInline(paragraph.join(" "))}
-        </p>,
-      );
-      paragraph = [];
-    }
-  };
+  while (index < lines.length) {
+    const line = lines[index].trim();
 
-  const flushBullets = () => {
-    if (bullets.length > 0) {
-      blocks.push(
-        <ul
-          key={blocks.length}
-          className="list-disc space-y-1.5 pl-5 leading-7 marker:text-indigo-500"
-        >
-          {bullets.map((bullet, index) => (
-            <li key={index}>{renderInline(bullet)}</li>
-          ))}
-        </ul>,
-      );
-      bullets = [];
-    }
-  };
-
-  const flushCode = () => {
-    if (codeLines.length > 0) {
+    if (line.startsWith("```")) {
+      const codeLines: string[] = [];
+      index += 1;
+      while (index < lines.length && !lines[index].trim().startsWith("```")) {
+        codeLines.push(lines[index]);
+        index += 1;
+      }
+      index += 1;
       blocks.push(
         <pre
           key={blocks.length}
@@ -73,47 +143,116 @@ export function FormattedText({ text, className }: FormattedTextProps) {
           <code>{codeLines.join("\n")}</code>
         </pre>,
       );
-      codeLines = [];
-    }
-  };
-
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
-    if (line.startsWith("```")) {
-      flushParagraph();
-      flushBullets();
-      if (inCode) {
-        flushCode();
-        inCode = false;
-      } else {
-        inCode = true;
-      }
-      continue;
-    }
-
-    if (inCode) {
-      codeLines.push(rawLine);
       continue;
     }
 
     if (!line) {
-      flushParagraph();
-      flushBullets();
+      index += 1;
       continue;
     }
 
-    if (/^[•\-*]\s*/.test(line) || /^\d+\.\s+/.test(line)) {
-      flushParagraph();
-      bullets.push(line.replace(/^[•\-*]\s*/, "").replace(/^\d+\.\s*/, ""));
-    } else {
-      flushBullets();
-      paragraph.push(line);
+    if (HR_PATTERN.test(line)) {
+      blocks.push(<hr key={blocks.length} className="my-3 border-slate-200" />);
+      index += 1;
+      continue;
+    }
+
+    const heading = line.match(HEADING_PATTERN);
+    if (heading) {
+      const level = heading[1].length;
+      const content = renderInline(heading[2], `h${blocks.length}`);
+      if (level === 1) {
+        blocks.push(
+          <h2 key={blocks.length} className="text-lg font-bold text-slate-900">
+            {content}
+          </h2>,
+        );
+      } else if (level === 2) {
+        blocks.push(
+          <h3 key={blocks.length} className="text-base font-semibold text-slate-900">
+            {content}
+          </h3>,
+        );
+      } else {
+        blocks.push(
+          <h4 key={blocks.length} className="text-sm font-semibold text-slate-900">
+            {content}
+          </h4>,
+        );
+      }
+      index += 1;
+      continue;
+    }
+
+    if (line.startsWith(">")) {
+      const quoteLines: string[] = [];
+      while (index < lines.length && lines[index].trim().startsWith(">")) {
+        quoteLines.push(lines[index].trim().replace(/^>\s?/, ""));
+        index += 1;
+      }
+      blocks.push(
+        <blockquote
+          key={blocks.length}
+          className="border-l-4 border-indigo-300 pl-3 italic text-slate-600"
+        >
+          {renderInline(quoteLines.join(" "), `q${blocks.length}`)}
+        </blockquote>,
+      );
+      continue;
+    }
+
+    if (UL_PATTERN.test(line) || OL_PATTERN.test(line)) {
+      const ordered = OL_PATTERN.test(line);
+      const items: string[] = [];
+      while (index < lines.length) {
+        const candidate = lines[index].trim();
+        if (ordered && OL_PATTERN.test(candidate)) {
+          items.push(candidate.replace(OL_PATTERN, ""));
+        } else if (!ordered && UL_PATTERN.test(candidate)) {
+          items.push(candidate.replace(UL_PATTERN, ""));
+        } else {
+          break;
+        }
+        index += 1;
+      }
+      const listItems = items.map((item, itemIndex) => (
+        <li key={itemIndex}>{renderInline(item, `li${blocks.length}-${itemIndex}`)}</li>
+      ));
+      blocks.push(
+        ordered ? (
+          <ol
+            key={blocks.length}
+            className="list-decimal space-y-1.5 pl-5 leading-7 marker:text-indigo-500"
+          >
+            {listItems}
+          </ol>
+        ) : (
+          <ul
+            key={blocks.length}
+            className="list-disc space-y-1.5 pl-5 leading-7 marker:text-indigo-500"
+          >
+            {listItems}
+          </ul>
+        ),
+      );
+      continue;
+    }
+
+    const paragraphLines: string[] = [];
+    while (index < lines.length) {
+      const candidate = lines[index].trim();
+      if (!candidate || isBlockStart(candidate)) break;
+      paragraphLines.push(candidate);
+      index += 1;
+    }
+    if (paragraphLines.length > 0) {
+      blocks.push(
+        <p key={blocks.length} className="whitespace-pre-wrap leading-7">
+          {renderInline(paragraphLines.join("\n"), `p${blocks.length}`)}
+        </p>,
+      );
     }
   }
-
-  flushParagraph();
-  flushBullets();
-  if (inCode) flushCode();
 
   return (
     <div className={className ?? "space-y-3 text-sm text-slate-700"}>

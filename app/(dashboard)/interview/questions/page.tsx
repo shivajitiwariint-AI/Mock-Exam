@@ -10,6 +10,7 @@ import type {
   InterviewCategoryData,
 } from '@/types'
 import QuestionItem from '@/components/interview/QuestionItem'
+import { RichTextEditor } from '@/components/rich-text-editor'
 import Button from '@/components/ui/Button'
 import Skeleton from '@/components/ui/Skeleton'
 import Modal from '@/components/ui/Modal'
@@ -868,12 +869,11 @@ function QuestionsContent() {
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">My Answer (optional)</label>
-              <textarea
+              <RichTextEditor
                 value={qAnswer}
-                onChange={(e) => setQAnswer(e.target.value)}
-                rows={3}
-                placeholder="Write your answer or notes…"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                onChange={setQAnswer}
+                rows={5}
+                placeholder="Write your answer or notes. Use the toolbar for bold, headings, lists, links, and code/diagram blocks…"
               />
             </div>
             <div className="flex gap-2">
