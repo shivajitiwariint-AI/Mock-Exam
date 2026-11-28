@@ -231,13 +231,10 @@ export function RichTextEditor({
   function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (!event.ctrlKey && !event.metaKey) return;
     const key = event.key.toLowerCase();
-    const action = TOOLBAR_GROUPS[0].actions.find((item) =>
-      key === "b" ? item.title.startsWith("Bold") : key === "i" ? item.title.startsWith("Italic") : item.title.startsWith("Underline"),
-    );
-    if (action) {
-      event.preventDefault();
-      runAction(action.apply);
-    }
+    const index = key === "b" ? 0 : key === "i" ? 1 : key === "u" ? 2 : -1;
+    if (index === -1) return;
+    event.preventDefault();
+    runAction(TOOLBAR_GROUPS[0].actions[index].apply);
   }
 
   function handlePaste(event: React.ClipboardEvent<HTMLTextAreaElement>) {
