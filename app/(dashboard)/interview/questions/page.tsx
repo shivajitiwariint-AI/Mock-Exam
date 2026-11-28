@@ -296,7 +296,8 @@ function QuestionsContent() {
     setQAnswer(q.answer ?? '')
     setQWhyAsked(q.whyAsked ?? '')
     setQCompanyId(q.companyId ? String(q.companyId) : '')
-    setQSubjectId(q.subjectId != null ? String(q.subjectId) : '')
+    const matchedSubject = (facets?.subjects ?? []).find((s) => s.name === q.category)
+    setQSubjectId(q.subjectId != null ? String(q.subjectId) : matchedSubject ? String(matchedSubject.id) : '')
     setQTopicId(q.topicId != null ? String(q.topicId) : '')
   }
 
@@ -306,7 +307,7 @@ function QuestionsContent() {
     setNotice('')
     const body: Record<string, unknown> = {
       question: qText.trim(),
-      category: qCategory,
+      category: selectedSubject?.name ?? qCategory,
       difficulty: qDifficulty,
       answer: qAnswer.trim() || null,
       whyAsked: qWhyAsked.trim() || null,
@@ -977,16 +978,29 @@ function QuestionsContent() {
                 value={qText}
                 onChange={(e) => setQText(e.target.value)}
                 rows={3}
+                placeholder="Enter the interview question…"
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Category</label>
-                <select value={qCategory} onChange={(e) => setQCategory(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.name}>{c.name.replace(/_/g, ' ')}</option>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Subject</label>
+                <select value={qSubjectId} onChange={(e) => { setQSubjectId(e.target.value); setQTopicId(''); }} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="">General</option>
+                  {(facets?.subjects ?? []).map((s) => (
+                    <option key={s.id} value={String(s.id)}>{s.name} ({s.count})</option>
                   ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Topic</label>
+                <select value={qTopicId} onChange={(e) => setQTopicId(e.target.value)} disabled={!qSubjectId} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-50 disabled:text-slate-400">
+                  <option value="">General</option>
+                  {(facets?.topics ?? [])
+                    .filter((t) => !qSubjectId || String(t.subjectId) === qSubjectId)
+                    .map((t) => (
+                      <option key={t.id} value={String(t.id)}>{t.name} ({t.count})</option>
+                    ))}
                 </select>
               </div>
               <div>
@@ -999,26 +1013,16 @@ function QuestionsContent() {
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Company (optional)</label>
               <select value={qCompanyId} onChange={(e) => setQCompanyId(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <option value="">— None —</option>
+                <option value="">— Select company —</option>
                 {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Why Asked (optional)</label>
-              <textarea
-                value={qWhyAsked}
-                onChange={(e) => setQWhyAsked(e.target.value)}
-                rows={2}
-                placeholder="Why is this question typically asked?"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Answer (optional)</label>
+              <label className="block text-sm font-medium text-slate-700 mb-1">My Answer (optional)</label>
               <RichTextEditor
                 value={qAnswer}
                 onChange={setQAnswer}
-                rows={6}
+                rows={5}
                 placeholder="Write your answer or notes. Use the toolbar for bold, headings, lists, links, and code/diagram blocks…"
               />
             </div>
