@@ -57,13 +57,6 @@ export function SubjectTopics({
   }
 
   async function removeTopic(topic: Topic) {
-    if (
-      !window.confirm(
-        `Delete "${topic.name}"? Questions and exams linked to it become unassigned.`,
-      )
-    ) {
-      return;
-    }
     setDeletingId(topic.id);
     setActionError(null);
     try {
