@@ -270,6 +270,23 @@ function QuestionsContent() {
     }
   }
 
+  const resetQuestionForm = () => {
+    setQText('')
+    setQCategory('TECHNICAL')
+    setQDifficulty('MEDIUM')
+    setQAnswer('')
+    setQWhyAsked('')
+    setQCompanyId('')
+    setQSubjectId('')
+    setQTopicId('')
+  }
+
+  const handleOpenAdd = () => {
+    setEditingQuestion(null)
+    resetQuestionForm()
+    setShowAddModal(true)
+  }
+
   const handleOpenEdit = (q: InterviewQuestionData) => {
     if (!q || q.id < 0) return
     setEditingQuestion(q)
@@ -279,6 +296,8 @@ function QuestionsContent() {
     setQAnswer(q.answer ?? '')
     setQWhyAsked(q.whyAsked ?? '')
     setQCompanyId(q.companyId ? String(q.companyId) : '')
+    setQSubjectId(q.subjectId != null ? String(q.subjectId) : '')
+    setQTopicId(q.topicId != null ? String(q.topicId) : '')
   }
 
   const handleSaveEdit = async () => {
@@ -355,7 +374,7 @@ function QuestionsContent() {
         body: JSON.stringify(body),
       })
       if (!res.ok) throw new Error('The question could not be added.')
-      setQText(''); setQAnswer(''); setQCompanyId('')
+      resetQuestionForm()
       setShowAddModal(false)
       setPage(1)
       await load()
@@ -593,7 +612,7 @@ function QuestionsContent() {
           <Button variant="secondary" onClick={handleDownloadPdf} disabled={downloadingPdf} className="w-full sm:w-auto">
             {downloadingPdf ? '⏳ Generating…' : '⬇ Download PDF'}
           </Button>
-          <Button onClick={() => setShowAddModal(true)} className="w-full sm:w-auto">+ Add Question</Button>
+          <Button onClick={handleOpenAdd} className="w-full sm:w-auto">+ Add Question</Button>
         </div>
       </div>
 
@@ -748,7 +767,7 @@ function QuestionsContent() {
           <span className="text-5xl mb-4 block">❓</span>
           <h3 className="text-lg font-semibold text-slate-700 mb-1">No questions found</h3>
           <p className="text-sm text-slate-500 mb-4">Try another search, source, subject or topic. You can also add your own interview questions.</p>
-          <Button onClick={() => setShowAddModal(true)}>+ Add Question</Button>
+          <Button onClick={handleOpenAdd}>+ Add Question</Button>
         </div>
       ) : groupBy === 'none' ? (
         <div className="space-y-3">
