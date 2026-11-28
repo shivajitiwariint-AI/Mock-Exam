@@ -820,7 +820,7 @@ function QuestionsContent() {
       </div>
 
       {showAddModal && (
-        <Modal isOpen onClose={() => setShowAddModal(false)} title="Add Question">
+        <Modal isOpen onClose={() => setShowAddModal(false)} title="Add Question" size="xl">
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Question *</label>
@@ -950,7 +950,7 @@ function QuestionsContent() {
       )}
 
       {editingQuestion && (
-        <Modal isOpen onClose={() => setEditingQuestion(null)} title="Edit Question">
+        <Modal isOpen onClose={() => setEditingQuestion(null)} title="Edit Question" size="xl">
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Question *</label>
@@ -996,12 +996,11 @@ function QuestionsContent() {
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Answer (optional)</label>
-              <textarea
+              <RichTextEditor
                 value={qAnswer}
-                onChange={(e) => setQAnswer(e.target.value)}
-                rows={5}
-                placeholder="Write your answer or notes…"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                onChange={setQAnswer}
+                rows={6}
+                placeholder="Write your answer or notes. Use the toolbar for bold, headings, lists, links, and code/diagram blocks…"
               />
             </div>
             <div className="flex gap-2">
