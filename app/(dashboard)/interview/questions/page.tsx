@@ -98,6 +98,11 @@ function QuestionsContent() {
   const [newCatColor, setNewCatColor] = useState<string>('blue')
   const [catSaving, setCatSaving] = useState(false)
 
+  // Company management state
+  const [showCompanyModal, setShowCompanyModal] = useState(false)
+  const [newCompanyName, setNewCompanyName] = useState('')
+  const [companySaving, setCompanySaving] = useState(false)
+
   // Add/Edit question form state
   const [qText, setQText] = useState('')
   const [qCategory, setQCategory] = useState<string>('TECHNICAL')
@@ -296,6 +301,13 @@ function QuestionsContent() {
     setShowAddModal(true)
   }
 
+  const handleOpenAddForCompany = (companyId: number) => {
+    setEditingQuestion(null)
+    resetQuestionForm()
+    setQCompanyId(String(companyId))
+    setShowAddModal(true)
+  }
+
   const handleOpenEdit = (q: InterviewQuestionData) => {
     if (!q || q.id < 0) return
     setEditingQuestion(q)
@@ -358,6 +370,39 @@ function QuestionsContent() {
       setNewCatColor('blue')
     }
     setCatSaving(false)
+  }
+
+  const handleAddCompany = async () => {
+    const name = newCompanyName.trim()
+    if (!name || companySaving) return
+
+    const duplicate = companies.some((c) => c.name.toLowerCase() === name.toLowerCase())
+    if (duplicate) {
+      setNoticeType('error')
+      setNotice('That company already exists.')
+      return
+    }
+
+    setCompanySaving(true)
+    setNotice('')
+    try {
+      const res = await fetch('/api/interview/companies', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      })
+      const data = await res.json() as { company?: CompanyData; error?: string }
+      if (!res.ok || !data.company) throw new Error(data.error ?? 'The company could not be added.')
+      setCompanies((prev) => [data.company as CompanyData, ...prev])
+      setNewCompanyName('')
+      setNoticeType('success')
+      setNotice(`Company "${name}" added. It is now available in the Add Question dropdown.`)
+    } catch (error) {
+      setNoticeType('error')
+      setNotice(error instanceof Error ? error.message : 'The company could not be added.')
+    } finally {
+      setCompanySaving(false)
+    }
   }
 
   const handleDeleteCategory = async (id: number) => {
@@ -621,6 +666,7 @@ function QuestionsContent() {
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button variant="secondary" onClick={() => setShowCategoryModal(true)} className="w-full sm:w-auto">⚙ Categories</Button>
+          <Button variant="secondary" onClick={() => setShowCompanyModal(true)} className="w-full sm:w-auto">🏢 Companies</Button>
           <Button variant="secondary" onClick={handleDownloadPdf} disabled={downloadingPdf} className="w-full sm:w-auto">
             {downloadingPdf ? '⏳ Generating…' : '⬇ Download PDF'}
           </Button>
@@ -986,6 +1032,60 @@ function QuestionsContent() {
             </div>
 
             <Button variant="secondary" onClick={() => setShowCategoryModal(false)} className="w-full">
+              Done
+            </Button>
+          </div>
+        </Modal>
+      )}
+
+      {showCompanyModal && (
+        <Modal isOpen onClose={() => setShowCompanyModal(false)} title="Manage Companies">
+          <div className="space-y-4">
+            <p className="text-sm text-slate-500">
+              Add a company once and it will appear in the Company dropdown when you add questions.
+            </p>
+
+            {/* Existing companies */}
+            <div className="space-y-2 max-h-64 overflow-y-auto">
+              {companies.length === 0 ? (
+                <p className="text-sm text-slate-500 text-center py-4">No companies yet.</p>
+              ) : companies.map((company) => (
+                <div key={company.id} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="text-base">🏢</span>
+                    <span className="truncate text-sm font-medium text-slate-700">{company.name}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => { setShowCompanyModal(false); handleOpenAddForCompany(company.id) }}
+                    className="whitespace-nowrap text-xs font-medium text-indigo-600 underline"
+                  >
+                    Add question
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {/* Add new company */}
+            <div className="border-t border-slate-200 pt-4">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Add New Company</p>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="text"
+                  value={newCompanyName}
+                  onChange={(e) => setNewCompanyName(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') void handleAddCompany() }}
+                  placeholder="e.g. Google, Infosys, Amazon"
+                  maxLength={150}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:flex-1"
+                />
+                <Button onClick={() => void handleAddCompany()} disabled={companySaving || !newCompanyName.trim()} className="w-full sm:w-auto">
+                  {companySaving ? 'Saving…' : 'Add company'}
+                </Button>
+              </div>
+            </div>
+
+            <Button variant="secondary" onClick={() => setShowCompanyModal(false)} className="w-full">
               Done
             </Button>
           </div>
