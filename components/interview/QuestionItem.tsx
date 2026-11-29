@@ -110,8 +110,13 @@ export default function QuestionItem({
 
           <div className="mt-3 flex flex-wrap gap-1.5 sm:gap-2">
             <Badge label={question.category.replace(/_/g, ' ')} color={categoryColor(question.category)} />
-            {question.subjectName ? <Badge label={question.subjectName} color="blue" /> : null}
-            {question.topicName ? <Badge label={question.topicName} color="green" /> : null}
+            {question.subjectName && question.subjectName.toLowerCase() !== question.category.toLowerCase() ? (
+              <Badge label={question.subjectName} color="blue" />
+            ) : null}
+            {question.topicName && question.topicName.toLowerCase() !== question.category.toLowerCase() ? (
+              <Badge label={question.topicName} color="green" />
+            ) : null}
+            {question.companyName ? <Badge label={`🏢 ${question.companyName}`} color="amber" /> : null}
             <Badge label={question.difficulty} color={DIFFICULTY_COLOR[question.difficulty] ?? 'slate'} />
             <Badge label={SOURCE_LABEL[question.source] ?? question.source} color="slate" />
             {isReadOnly ? <Badge label="Shared" color="slate" /> : null}
